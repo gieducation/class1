@@ -39,12 +39,12 @@ export const NumberBondsGame: React.FC<{
 
   return (
     <div className="rounded-[22px] bg-white p-4 shadow-[0_3px_14px_rgba(27,122,69,0.12)] space-y-4">
-      <div className="flex items-start justify-between gap-2">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-[180px] flex-1">
           <h3 className="text-lg font-extrabold text-[#1b7a45]">{title}</h3>
           <p className="text-sm text-[#355246]">{instruction}</p>
         </div>
-        <SpeakButton text={instruction} lang="en-IN" onToast={onToast} size="sm" />
+        <SpeakButton text={instruction} lang="te-IN" onToast={onToast} size="sm" />
       </div>
 
       <div className="grid grid-cols-2 gap-2.5">
@@ -131,8 +131,13 @@ export const TenFrameGallery: React.FC<{
 
   return (
     <div className="rounded-[22px] bg-white p-4 shadow-[0_3px_14px_rgba(27,122,69,0.12)] space-y-3">
-      <h3 className="text-lg font-extrabold text-[#1b7a45]">{title}</h3>
-      <p className="text-sm text-[#355246]">{instruction}</p>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-[180px] flex-1">
+          <h3 className="text-lg font-extrabold text-[#1b7a45]">{title}</h3>
+          <p className="text-sm text-[#355246]">{instruction}</p>
+        </div>
+        <SpeakButton text={instruction} lang="te-IN" onToast={onToast} size="sm" />
+      </div>
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
         {items.map((it) => {
           const on = !!seen[it.number];
@@ -194,20 +199,26 @@ export const NumberStripGame: React.FC<{
 
   return (
     <div className="rounded-[22px] bg-white p-4 shadow-[0_3px_14px_rgba(27,122,69,0.12)] space-y-4">
-      <div className="flex items-start justify-between gap-2">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-[180px] flex-1">
           <h3 className="text-lg font-extrabold text-[#1b7a45]">{title}</h3>
           <p className="text-sm text-[#355246]">{instruction}</p>
         </div>
-        <span className="rounded-full bg-[#e6f4ea] px-3 py-1 text-xs font-extrabold text-[#1b7a45]">
-          {idx + 1} / {tasks.length}
-        </span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <SpeakButton text={instruction} lang="te-IN" onToast={onToast} size="sm" />
+          <span className="rounded-full bg-[#e6f4ea] px-3 py-1 text-xs font-extrabold text-[#1b7a45]">
+            {idx + 1} / {tasks.length}
+          </span>
+        </div>
       </div>
 
       {!done ? (
-        <div className="rounded-2xl bg-[#fff8e1] border-2 border-[#ffc83d] p-3 text-center">
-          <p className="text-base font-extrabold text-[#5a3b00]">{task.prompt}</p>
-          <p className="mt-1 text-2xl font-extrabold text-[#1b7a45]">
+        <div className="rounded-2xl bg-[#fff8e1] border-2 border-[#ffc83d] p-3 text-center space-y-1.5">
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <p className="text-base font-extrabold text-[#5a3b00]">{task.prompt}</p>
+            <SpeakButton text={task.prompt} lang="te-IN" onToast={onToast} size="sm" />
+          </div>
+          <p className="text-2xl font-extrabold text-[#1b7a45]">
             {task.start} {task.delta >= 0 ? `+ ${task.delta}` : `− ${Math.abs(task.delta)}`} = ?
           </p>
         </div>
@@ -269,8 +280,13 @@ export const ShopGame: React.FC<{
 
   return (
     <div className="rounded-[22px] bg-white p-4 shadow-[0_3px_14px_rgba(27,122,69,0.12)] space-y-4">
-      <h3 className="text-lg font-extrabold text-[#1b7a45]">{title}</h3>
-      <p className="text-sm text-[#355246]">{instruction}</p>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-[180px] flex-1">
+          <h3 className="text-lg font-extrabold text-[#1b7a45]">{title}</h3>
+          <p className="text-sm text-[#355246]">{instruction}</p>
+        </div>
+        <SpeakButton text={instruction} lang="te-IN" onToast={onToast} size="sm" />
+      </div>
       {image && (
         <img src={assetUrl(image)} alt={title} className="w-full max-h-60 rounded-2xl object-contain bg-[#f9fbf9] border border-[#dceae1]" />
       )}
@@ -334,7 +350,8 @@ export const PatternsGame: React.FC<{
   items: PatternQuestion[];
   lang: AppLang;
   onComplete: () => void;
-}> = ({title, instruction, items, lang, onComplete}) => {
+  onToast?: (msg: string) => void;
+}> = ({title, instruction, items, lang, onComplete, onToast}) => {
   const [solved, setSolved] = useState<Record<string, boolean>>({});
   const [shake, setShake] = useState<string | null>(null);
 
@@ -354,8 +371,13 @@ export const PatternsGame: React.FC<{
 
   return (
     <div className="rounded-[22px] bg-white p-4 shadow-[0_3px_14px_rgba(27,122,69,0.12)] space-y-4">
-      <h3 className="text-lg font-extrabold text-[#1b7a45]">{title}</h3>
-      <p className="text-sm text-[#355246]">{instruction}</p>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-[180px] flex-1">
+          <h3 className="text-lg font-extrabold text-[#1b7a45]">{title}</h3>
+          <p className="text-sm text-[#355246]">{instruction}</p>
+        </div>
+        <SpeakButton text={instruction} lang={lang} onToast={onToast} size="sm" />
+      </div>
       <div className="space-y-3">
         {items.map((it) => {
           const ok = !!solved[it.id];

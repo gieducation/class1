@@ -1,8 +1,11 @@
-import React, {useState} from 'react';
-import {playChime} from '../../lib/audio';
+import React, {useId, useState} from 'react';
+import {useSpeechState} from '../../hooks/useSpeechState';
 import {assetUrl} from '../../lib/assetUrl';
+import {isAppMuted, playChime, speakText} from '../../lib/audio';
+import {dispatchAppToast} from '../../lib/displayText';
 import type {AppLang, ReadingPassage} from '../../types/curriculum';
-import {SpeakButton} from '../SpeakButton';
+import {KidVoiceBar} from '../KidVoiceBar';
+import {SuriCheerSticker} from '../SuriCheerSticker';
 
 interface ReadingActivityProps {
   title: string;
@@ -21,6 +24,13 @@ export const ReadingActivity: React.FC<ReadingActivityProps> = ({
 }) => {
   const [answered, setAnswered] = useState<Record<string, boolean>>({});
   const [shake, setShake] = useState<string | null>(null);
+  const primaryId = useId();
+  const altId = `${primaryId}-alt`;
+  const speech = useSpeechState();
+  const notify = onToast ?? dispatchAppToast;
+  const isReading =
+    (speech.sourceId === primaryId || speech.sourceId === altId) && speech.status !== 'idle';
+  const isTe = lang === 'te-IN';
 
   const pick = (qid: string, oi: number, correctIdx: number) => {
     if (answered[qid]) return;
@@ -38,16 +48,43 @@ export const ReadingActivity: React.FC<ReadingActivityProps> = ({
     }
   };
 
+  const speakLine = (line: string, idx: number) => {
+    if (isAppMuted()) {
+      notify(
+        isTe
+          ? '🔇 పైనున్న స్పీకర్ బటన్ ఆన్ చేయండి!'
+          : '🔇 Turn on the speaker button at the top!',
+      );
+      window.dispatchEvent(new Event('dmb-sound-muted'));
+      return;
+    }
+    playChime('tap');
+    speakText(line, lang, notify, {sourceId: `${primaryId}-line-${idx}`, toggle: true});
+  };
+
   return (
     <div className="rounded-[22px] bg-white p-4 shadow-[0_3px_14px_rgba(27,122,69,0.12)] space-y-4">
-      <div className="flex items-start justify-between gap-2">
-        <h3 className="text-lg font-extrabold text-[#1b7a45]">{title}</h3>
-        <SpeakButton
-          text={`${passage.title}. ${passage.lines.join(' ')}`}
-          lang={lang}
-          onToast={onToast}
-          size="sm"
-          showSpeed
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="min-w-0 flex-1 text-lg font-extrabold text-[#1b7a45]">{title}</h3>
+          <KidVoiceBar
+            items={passage.lines}
+            lang={lang}
+            sourceId={primaryId}
+            secondarySourceId={altId}
+            labelEn="Read"
+            labelTe="వినండి"
+            onToast={notify}
+          />
+        </div>
+        <SuriCheerSticker
+          compact
+          tone="cheer"
+          message={
+            isTe
+              ? 'స్పీకర్ నొక్కి మెరుస్తున్న పంక్తిని చూస్తూ వినండి! ఆపై ప్రశ్నలకు జవాబులు ఇవ్వండి.'
+              : 'Tap the speaker and follow the glowing line, then answer the questions!'
+          }
         />
       </div>
 
@@ -60,10 +97,28 @@ export const ReadingActivity: React.FC<ReadingActivityProps> = ({
             className="mx-auto max-h-48 rounded-xl object-contain bg-white border border-[#dceae1]"
           />
         )}
-        <div className="space-y-1 text-base font-semibold leading-relaxed text-[#17302b]">
-          {passage.lines.map((line, i) => (
-            <p key={i}>{line}</p>
-          ))}
+        <div className="space-y-1.5 text-base font-semibold leading-relaxed text-[#17302b]">
+          {passage.lines.map((line, i) => {
+            const lineId = `${primaryId}-line-${i}`;
+            const isLineActive =
+              (isReading && i === speech.itemIndex) ||
+              (speech.sourceId === lineId && speech.status !== 'idle');
+            return (
+              <button
+                key={i}
+                type="button"
+                onClick={() => speakLine(line, i)}
+                className={`block w-full rounded-xl px-2.5 py-1.5 text-left transition cursor-pointer ${
+                  isLineActive
+                    ? 'bg-[#ffefb3] text-[#4f3300] ring-2 ring-[#e6b422] font-bold'
+                    : 'hover:bg-[#e6f4ea]'
+                }`}
+              >
+                {isLineActive ? '🔊 ' : ''}
+                {line}
+              </button>
+            );
+          })}
         </div>
       </div>
 

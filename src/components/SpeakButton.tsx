@@ -2,6 +2,8 @@ import {Pause, Play, Volume2} from 'lucide-react';
 import React, {useId} from 'react';
 import {useSpeechState} from '../hooks/useSpeechState';
 import {cycleSpeechRate, isSpeechActiveFor, speakText, type SpeechRate} from '../lib/audio';
+import {extractSpeechText, isBilingualText} from '../lib/bilingualText';
+import {dispatchAppToast} from '../lib/displayText';
 
 interface SpeakButtonProps {
   text: string;
@@ -9,7 +11,7 @@ interface SpeakButtonProps {
   onToast?: (msg: string) => void;
   label?: string;
   size?: 'sm' | 'md';
-  /** Show a single compact tap-to-cycle speed button (0.5x / 1x / 1.5x) for poems, guninthalu & long readings. */
+  /** Show a single compact tap-to-cycle speed button for poems, guninthalu & long readings. */
   showSpeed?: boolean;
   /** Optional local MP3 URL for songs/pledges; falls back cleanly to speech synthesis if missing. */
   audioSrc?: string;
@@ -17,19 +19,19 @@ interface SpeakButtonProps {
 
 const SPEED_META: Record<SpeechRate, {label: string; title: string; className: string}> = {
   0.5: {
-    label: '0.5x',
-    title: 'వేగం: నెమ్మది (0.5x) — మార్చడానికి నొక్కండి',
+    label: '🐢 నెమ్మది',
+    title: 'వేగం: నెమ్మది — మార్చడానికి నొక్కండి',
     className: 'border-[#9ec8eb] bg-[#edf6ff] text-[#184f80] hover:bg-[#dceeff]',
   },
   1: {
-    label: '1x',
-    title: 'వేగం: సాధారణం (1x) — మార్చడానికి నొక్కండి',
-    className: 'border-[#b9dfc6] bg-[#f2fbf5] text-[#145a32] hover:bg-[#e1f4e7]',
+    label: '▶ సాధారణం',
+    title: 'వేగం: సాధారణం — మార్చడానికి నొక్కండి',
+    className: 'border-[#f0c64d] bg-[#fff9e6] text-[#5c3e00] hover:bg-[#ffefc2]',
   },
   1.5: {
-    label: '1.5x',
-    title: 'వేగం: వేగం (1.5x) — మార్చడానికి నొక్కండి',
-    className: 'border-[#f0c766] bg-[#fff8e1] text-[#6e4900] hover:bg-[#ffefc2]',
+    label: '🐇 వేగం',
+    title: 'వేగం: వేగం — మార్చడానికి నొక్కండి',
+    className: 'border-[#b9dfc6] bg-[#eefaf2] text-[#145a32] hover:bg-[#dff4e6]',
   },
 };
 
@@ -45,16 +47,8 @@ export const SpeakButton: React.FC<SpeakButtonProps> = ({
   const sourceId = useId();
   const speech = useSpeechState();
   const cleanText = text.trim();
-  const isActive = isSpeechActiveFor(speech, sourceId, cleanText, lang);
-  const isPlaying = isActive && speech.status === 'playing';
-  const isPaused = isActive && speech.status === 'paused';
+  const notify = onToast ?? dispatchAppToast;
   const speedMeta = SPEED_META[speech.rate] ?? SPEED_META[1];
-
-  const handleClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    // 1st tap: Play | 2nd tap: Pause | 3rd tap: Resume / Repeat
-    speakText(text, lang, onToast, {sourceId, toggle: true, audioSrc});
-  };
 
   const handleSpeedCycle = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -67,13 +61,98 @@ export const SpeakButton: React.FC<SpeakButtonProps> = ({
       onClick={handleSpeedCycle}
       aria-label={`స్పీడ్ ${speedMeta.label} — మార్చడానికి నొక్కండి`}
       title={speedMeta.title}
-      className={`inline-flex items-center justify-center rounded-xl border font-extrabold tabular-nums active:scale-95 transition whitespace-nowrap shrink-0 cursor-pointer ${
-        label || size === 'md' ? 'min-h-[44px] px-2.5 text-xs' : 'min-h-[40px] px-2 text-[11px]'
+      className={`inline-flex items-center justify-center rounded-full border-2 font-extrabold active:scale-95 transition whitespace-nowrap shrink-0 cursor-pointer ${
+        label || size === 'md' ? 'min-h-[40px] px-2.5 text-[11px]' : 'min-h-[36px] px-2 text-[11px]'
       } ${speedMeta.className}`}
     >
       {speedMeta.label}
     </button>
   ) : null;
+
+  // Automatically show dual తెలుగు / EN buttons for bilingual text when no single MP3 audioSrc is set.
+  if (!audioSrc && isBilingualText(cleanText)) {
+    const teText = extractSpeechText(cleanText, 'te-IN');
+    const enText = extractSpeechText(cleanText, 'en-IN');
+    const teId = `${sourceId}-te`;
+    const enId = `${sourceId}-en`;
+
+    const teActive = isSpeechActiveFor(speech, teId, teText, 'te-IN');
+    const tePlaying = teActive && speech.status === 'playing';
+    const tePaused = teActive && speech.status === 'paused';
+
+    const enActive = isSpeechActiveFor(speech, enId, enText, 'en-IN');
+    const enPlaying = enActive && speech.status === 'playing';
+    const enPaused = enActive && speech.status === 'paused';
+
+    const pillH = size === 'sm' ? 'h-9 px-2.5 text-[11px]' : 'h-10 px-3 text-xs';
+
+    return (
+      <div className="inline-flex flex-wrap items-center gap-1.5 shrink-0">
+        {speedButton}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            speakText(teText, 'te-IN', notify, {sourceId: teId, toggle: true, strictLang: true});
+          }}
+          aria-label={tePlaying ? 'తెలుగు పాజ్' : tePaused ? 'తెలుగు కొనసాగించు' : 'తెలుగులో వినండి'}
+          aria-pressed={teActive}
+          className={`inline-flex items-center justify-center gap-1 rounded-full font-extrabold text-white shadow-[0_2px_0_rgba(0,0,0,0.18)] active:scale-95 transition whitespace-nowrap cursor-pointer ${pillH} ${
+            tePlaying
+              ? 'bg-[#c97a16] ring-2 ring-[#f0c64d]'
+              : tePaused
+                ? 'bg-[#145a32] ring-2 ring-[#8fd4a8]'
+                : 'bg-[#1b7a45] hover:bg-[#156337]'
+          }`}
+        >
+          {tePlaying ? (
+            <Pause className="h-3.5 w-3.5 shrink-0 fill-current" />
+          ) : tePaused ? (
+            <Play className="h-3.5 w-3.5 shrink-0 fill-current ml-0.5" />
+          ) : (
+            <Volume2 className="h-3.5 w-3.5 shrink-0" />
+          )}
+          <span>తెలుగు</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            speakText(enText, 'en-IN', notify, {sourceId: enId, toggle: true, strictLang: true});
+          }}
+          aria-label={enPlaying ? 'Pause English' : enPaused ? 'Resume English' : 'Listen in English'}
+          aria-pressed={enActive}
+          className={`inline-flex items-center justify-center gap-1 rounded-full font-extrabold text-white shadow-[0_2px_0_rgba(0,0,0,0.18)] active:scale-95 transition whitespace-nowrap cursor-pointer ${pillH} ${
+            enPlaying
+              ? 'bg-[#c97a16] ring-2 ring-[#f0c64d]'
+              : enPaused
+                ? 'bg-[#1a528a] ring-2 ring-[#9ec8eb]'
+                : 'bg-[#2466a8] hover:bg-[#1e5a96]'
+          }`}
+        >
+          {enPlaying ? (
+            <Pause className="h-3.5 w-3.5 shrink-0 fill-current" />
+          ) : enPaused ? (
+            <Play className="h-3.5 w-3.5 shrink-0 fill-current ml-0.5" />
+          ) : (
+            <Volume2 className="h-3.5 w-3.5 shrink-0" />
+          )}
+          <span>EN</span>
+        </button>
+      </div>
+    );
+  }
+
+  const isActive = isSpeechActiveFor(speech, sourceId, cleanText, lang);
+  const isPlaying = isActive && speech.status === 'playing';
+  const isPaused = isActive && speech.status === 'paused';
+
+  const handleClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    // 1st tap: Play | 2nd tap: Pause | 3rd tap: Resume / Repeat
+    speakText(text, lang, notify, {sourceId, toggle: true, audioSrc});
+  };
 
   if (label) {
     const button = (

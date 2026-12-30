@@ -1,10 +1,14 @@
 import {ChevronDown, ChevronUp} from 'lucide-react';
-import React, {useState} from 'react';
+import React, {useId, useState} from 'react';
+import {useSpeechState} from '../../hooks/useSpeechState';
 import {assetUrl} from '../../lib/assetUrl';
-import {playChime, speakText} from '../../lib/audio';
+import {isAppMuted, playChime, speakText} from '../../lib/audio';
+import {cleanVerseForSpeech, stripPageRefs} from '../../lib/displayText';
 import type {AppLang} from '../../types/curriculum';
 import type {TextbookCard} from '../../types/textbook';
+import {KidVoiceBar} from '../KidVoiceBar';
 import {SpeakButton} from '../SpeakButton';
+import {SuriCheerSticker} from '../SuriCheerSticker';
 
 type RhymeProps = {
   card: Extract<TextbookCard, {type: 'rhyme'}>;
@@ -16,22 +20,58 @@ type RhymeProps = {
 
 export const RhymeCard: React.FC<RhymeProps> = ({card, lang, onComplete, isDone, onToast}) => {
   const [showOutcomes, setShowOutcomes] = useState(false);
+  const voiceId = useId();
+  const altVoiceId = `${voiceId}-en`;
+  const speech = useSpeechState();
+  const speechLines = card.lines.map(cleanVerseForSpeech);
+  const isPoemPlaying =
+    (speech.sourceId === voiceId || speech.sourceId === altVoiceId) && speech.status !== 'idle';
+  const isTe = lang === 'te-IN';
+
+  const speakSingleLine = (line: string, idx: number) => {
+    const clean = cleanVerseForSpeech(line);
+    if (!clean) return;
+    if (isAppMuted()) {
+      onToast(
+        isTe
+          ? '🔇 పైనున్న స్పీకర్ బటన్ ఆన్ చేయండి!'
+          : '🔇 Turn on the speaker button at the top!',
+      );
+      window.dispatchEvent(new Event('dmb-sound-muted'));
+      return;
+    }
+    playChime('tap');
+    speakText(clean, lang, onToast, {sourceId: `${voiceId}-line-${idx}`, toggle: true});
+  };
 
   return (
     <div className="space-y-4">
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <p className="text-xs font-semibold text-[#1b7a45]">
-            అక్షరాలు: {card.focusLetters.join(', ')}
-          </p>
-          <h3 className="text-xl font-extrabold text-[#17302b]">{card.title}</h3>
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold text-[#1b7a45]">
+              {isTe ? 'అక్షరాలు' : 'Focus'}: {card.focusLetters.join(', ')}
+            </p>
+            <h3 className="text-xl font-extrabold text-[#17302b]">{stripPageRefs(card.title)}</h3>
+          </div>
+          <KidVoiceBar
+            items={speechLines}
+            lang={lang}
+            sourceId={voiceId}
+            secondarySourceId={altVoiceId}
+            labelTe="గేయం వినండి"
+            labelEn="Listen"
+            onToast={onToast}
+          />
         </div>
-        <SpeakButton
-          text={card.lines.join('. ')}
-          lang={lang}
-          onToast={onToast}
-          label="గేయం వినండి"
-          showSpeed
+        <SuriCheerSticker
+          compact
+          tone="cheer"
+          message={
+            isTe
+              ? 'మెరుస్తున్న పంక్తిని చూస్తూ వినండి! ఏ పంక్తినైనా నొక్కి మళ్ళీ వినవచ్చు.'
+              : 'Follow the glowing line as I sing, or tap any line!'
+          }
         />
       </div>
 
@@ -54,21 +94,28 @@ export const RhymeCard: React.FC<RhymeProps> = ({card, lang, onComplete, isDone,
         )}
       </div>
 
-      {/* Rhyme verses */}
+      {/* Rhyme verses with exact itemIndex karaoke highlight */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 rounded-2xl border border-[#eadfbe] bg-[#fffdf7] p-4">
-        {card.lines.map((line, idx) => (
-          <button
-            key={idx}
-            type="button"
-            onClick={() => {
-              playChime('tap');
-              speakText(line, lang, onToast);
-            }}
-            className="text-left rounded-xl px-2.5 py-1.5 text-sm sm:text-base font-bold text-[#17302b] hover:bg-[#fff3cc] active:scale-[0.99] transition cursor-pointer"
-          >
-            {line}
-          </button>
-        ))}
+        {card.lines.map((line, idx) => {
+          const isLineActive =
+            (isPoemPlaying && idx === speech.itemIndex) ||
+            (speech.sourceId === `${voiceId}-line-${idx}` && speech.status !== 'idle');
+          return (
+            <button
+              key={idx}
+              type="button"
+              onClick={() => speakSingleLine(line, idx)}
+              className={`text-left rounded-xl px-2.5 py-1.5 text-sm sm:text-base font-bold active:scale-[0.99] transition cursor-pointer ${
+                isLineActive
+                  ? 'bg-[#ffefb3] text-[#4f3300] ring-2 ring-[#e6b422]'
+                  : 'text-[#17302b] hover:bg-[#fff3cc]'
+              }`}
+            >
+              {isLineActive ? '🔊 ' : ''}
+              {line}
+            </button>
+          );
+        })}
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-[#d6e8dc] bg-white p-1.5">
@@ -112,6 +159,14 @@ export const ListenStoryCard: React.FC<ListenStoryProps> = ({
   onToast,
 }) => {
   const [answers, setAnswers] = useState<Record<string, number>>({});
+  const voiceId = useId();
+  const altVoiceId = `${voiceId}-alt`;
+  const speech = useSpeechState();
+  const storyLines = card.story ?? [];
+  const mainItems = storyLines.length > 0 ? storyLines : card.prompts;
+  const isStoryReading =
+    (speech.sourceId === voiceId || speech.sourceId === altVoiceId) && speech.status !== 'idle';
+  const isTe = lang === 'te-IN';
 
   const handleSelect = (qId: string, idx: number, correctIdx: number) => {
     setAnswers((prev) => ({...prev, [qId]: idx}));
@@ -124,23 +179,64 @@ export const ListenStoryCard: React.FC<ListenStoryProps> = ({
     }
   };
 
+  const speakLine = (line: string, lineId: string) => {
+    if (isAppMuted()) {
+      onToast(
+        isTe
+          ? '🔇 పైనున్న స్పీకర్ బటన్ ఆన్ చేయండి!'
+          : '🔇 Turn on the speaker button at the top!',
+      );
+      window.dispatchEvent(new Event('dmb-sound-muted'));
+      return;
+    }
+    playChime('tap');
+    speakText(line, lang, onToast, {sourceId: lineId, toggle: true});
+  };
+
   return (
     <div className="space-y-4">
-      <div className="flex items-start justify-between gap-2">
-        <h3 className="text-lg font-extrabold text-[#17302b]">{card.title}</h3>
-        <SpeakButton
-          text={[...card.prompts, ...(card.story ?? [])].join(' ')}
-          lang={lang}
-          onToast={onToast}
-          size="sm"
-          showSpeed
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="min-w-0 flex-1 text-lg font-extrabold text-[#17302b]">
+            {stripPageRefs(card.title)}
+          </h3>
+          <KidVoiceBar
+            items={mainItems}
+            lang={lang}
+            sourceId={voiceId}
+            secondarySourceId={altVoiceId}
+            labelTe="కథ వినండి"
+            labelEn="Listen"
+            onToast={onToast}
+          />
+        </div>
+        <SuriCheerSticker
+          compact
+          tone="cheer"
+          message={
+            isTe
+              ? 'స్పీకర్ నొక్కి మెరుస్తున్న పంక్తిని చూస్తూ వినండి!'
+              : 'Tap the speaker and follow the glowing line as you listen!'
+          }
         />
       </div>
 
       <ul className="space-y-1.5 rounded-2xl border border-[#e3efe7] bg-[#f6fbf7] p-3.5 text-sm font-semibold text-[#234135]">
-        {card.prompts.map((p, i) => (
-          <li key={i}>• {p}</li>
-        ))}
+        {card.prompts.map((p, i) => {
+          const isPromptActive =
+            isStoryReading && storyLines.length === 0 && i === speech.itemIndex;
+          return (
+            <li
+              key={i}
+              className={`rounded-xl px-2 py-1 transition ${
+                isPromptActive ? 'bg-[#ffefb3] text-[#4f3300] ring-2 ring-[#e6b422] font-bold' : ''
+              }`}
+            >
+              {isPromptActive ? '🔊 ' : '• '}
+              {p}
+            </li>
+          );
+        })}
       </ul>
 
       <div className="overflow-hidden rounded-2xl border border-[#d6e8dc] bg-white p-1.5">
@@ -152,23 +248,45 @@ export const ListenStoryCard: React.FC<ListenStoryProps> = ({
         />
       </div>
 
-      {card.story && card.story.length > 0 && (
+      {storyLines.length > 0 && (
         <div className="space-y-2 rounded-2xl border border-[#eadfbe] bg-[#fffdf7] p-4">
-          <div className="flex items-center justify-between gap-2">
-            <h4 className="text-sm font-extrabold text-[#7d5200]">చిత్రకథ</h4>
-            <SpeakButton
-              text={card.story.join(' ')}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="text-sm font-extrabold text-[#7d5200]">
+              {isTe ? 'చిత్రకథ' : 'Story'}
+            </h4>
+            <KidVoiceBar
+              items={storyLines}
               lang={lang}
+              sourceId={voiceId}
+              secondarySourceId={altVoiceId}
+              labelTe="కథ వినండి"
+              labelEn="Read Story"
               onToast={onToast}
-              label="కథ వినండి"
-              showSpeed
             />
           </div>
-          {card.story.map((line, i) => (
-            <p key={i} className="text-sm sm:text-base leading-relaxed text-[#17302b]">
-              {line}
-            </p>
-          ))}
+          <div className="space-y-1.5">
+            {storyLines.map((line, i) => {
+              const lineId = `${voiceId}-story-${i}`;
+              const isLineActive =
+                (isStoryReading && i === speech.itemIndex) ||
+                (speech.sourceId === lineId && speech.status !== 'idle');
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => speakLine(line, lineId)}
+                  className={`block w-full rounded-xl px-2.5 py-1.5 text-left text-sm sm:text-base leading-relaxed transition cursor-pointer ${
+                    isLineActive
+                      ? 'bg-[#ffefb3] text-[#4f3300] ring-2 ring-[#e6b422] font-bold'
+                      : 'text-[#17302b] hover:bg-[#fff3cc]'
+                  }`}
+                >
+                  {isLineActive ? '🔊 ' : ''}
+                  {line}
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -243,7 +361,7 @@ export const ReadCircleCard: React.FC<ReadCircleProps> = ({
     <div className="space-y-4">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h3 className="text-lg font-extrabold text-[#17302b]">{card.title}</h3>
+          <h3 className="text-lg font-extrabold text-[#17302b]">{stripPageRefs(card.title)}</h3>
           <p className="text-xs font-medium text-[#4f6a5c] mt-0.5">{card.instruction}</p>
         </div>
         <SpeakButton text={card.instruction} lang={lang} onToast={onToast} size="sm" />

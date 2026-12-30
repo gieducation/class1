@@ -1,16 +1,24 @@
-import {ArrowLeft, BookOpen, PencilLine, Search, X} from 'lucide-react';
+import {ArrowLeft, BookOpen, Flame, PencilLine, Search, X} from 'lucide-react';
 import React, {useMemo, useRef, useState} from 'react';
 import {ENGLISH_LESSONS} from '../data/english';
 import {MATHS_LESSONS} from '../data/maths';
 import {TELUGU_LESSONS} from '../data/telugu';
 import {getTextbookLesson, getTextbookStepCount} from '../data/textbookIndex';
+import {BRAND} from '../lib/brand';
 import {getLessonCoverUrl} from '../lib/lessonCovers';
 import {SUBJECT_COVERS} from '../lib/subjectCovers';
 import type {SubjectId, UnitLesson} from '../types/curriculum';
 
+export interface LastLessonInfo {
+  lesson: UnitLesson;
+  mode: 'tb' | 'wb';
+}
+
 interface BooksShelfViewProps {
   completedMap: Record<string, boolean>;
   totalStars: number;
+  streakDays?: number;
+  lastLesson?: LastLessonInfo | null;
   onBackHome: () => void;
   onOpenSubject: (subject: SubjectId) => void;
   onOpenLesson: (lesson: UnitLesson, mode: 'tb' | 'wb') => void;
@@ -25,6 +33,7 @@ interface SubjectCardMeta {
   emoji: string;
   badgeClass: string;
   borderClass: string;
+  shadowClass: string;
   stripClass: string;
   buttonClass: string;
   lessons: UnitLesson[];
@@ -38,9 +47,10 @@ const SUBJECTS: SubjectCardMeta[] = [
     subtitle: 'పాఠాలు 9–18 · సెమిస్టర్ 2',
     emoji: '📖',
     badgeClass: 'bg-[#fff0db] text-[#8a4b0f] border-[#efc58c]',
-    borderClass: 'border-[#e8c99d] hover:border-[#d49644]',
-    stripClass: 'from-[#fff4e4] to-[#ffe6c4]',
-    buttonClass: 'bg-[#1b7a45] text-white shadow-[0_3px_0_#11522e]',
+    borderClass: 'border-[#e7be82] hover:border-[#d49644]',
+    shadowClass: 'shadow-[0_6px_0_#e5c89f,0_10px_24px_rgba(138,75,15,0.12)]',
+    stripClass: 'from-[#fff4df] to-[#ffe1b5]',
+    buttonClass: 'bg-[#1b7a45] text-white shadow-[0_4px_0_#11522e]',
     lessons: TELUGU_LESSONS,
   },
   {
@@ -50,9 +60,10 @@ const SUBJECTS: SubjectCardMeta[] = [
     subtitle: 'Units 3.1–6.2 · Semester 2',
     emoji: '🔤',
     badgeClass: 'bg-[#e7f2fc] text-[#1f5c99] border-[#b9d7f5]',
-    borderClass: 'border-[#bfd6ee] hover:border-[#2466a8]',
-    stripClass: 'from-[#edf4ff] to-[#dbe9fc]',
-    buttonClass: 'bg-[#2466a8] text-white shadow-[0_3px_0_#17487a]',
+    borderClass: 'border-[#9ec4ea] hover:border-[#2466a8]',
+    shadowClass: 'shadow-[0_6px_0_#b6d2ee,0_10px_24px_rgba(36,102,168,0.12)]',
+    stripClass: 'from-[#edf5ff] to-[#d2e6fc]',
+    buttonClass: 'bg-[#2466a8] text-white shadow-[0_4px_0_#164473]',
     lessons: ENGLISH_LESSONS,
   },
   {
@@ -62,9 +73,10 @@ const SUBJECTS: SubjectCardMeta[] = [
     subtitle: 'Units 4–9 · తెలుగు & English',
     emoji: '🔢',
     badgeClass: 'bg-[#fdebf1] text-[#b42c5c] border-[#f2c6d5]',
-    borderClass: 'border-[#ecc3d2] hover:border-[#d43f73]',
-    stripClass: 'from-[#fff0f6] to-[#fce1ec]',
-    buttonClass: 'bg-[#d43f73] text-white shadow-[0_3px_0_#9d2650]',
+    borderClass: 'border-[#e9a8bf] hover:border-[#d43f73]',
+    shadowClass: 'shadow-[0_6px_0_#e6b6c7,0_10px_24px_rgba(212,63,115,0.12)]',
+    stripClass: 'from-[#fff0f6] to-[#fbd7e6]',
+    buttonClass: 'bg-[#d43f73] text-white shadow-[0_4px_0_#96214a]',
     lessons: MATHS_LESSONS,
   },
 ];
@@ -93,6 +105,8 @@ function getSubjectProgress(lessons: UnitLesson[], completedMap: Record<string, 
 export const BooksShelfView: React.FC<BooksShelfViewProps> = ({
   completedMap,
   totalStars,
+  streakDays = 0,
+  lastLesson,
   onBackHome,
   onOpenSubject,
   onOpenLesson,
@@ -239,7 +253,7 @@ export const BooksShelfView: React.FC<BooksShelfViewProps> = ({
             </div>
 
             {matches.length === 0 ? (
-              <div className="rounded-[24px] border-2 border-dashed border-[#c6e0cf] bg-white p-8 text-center">
+              <div className="rounded-[26px] border-2 border-dashed border-[#c6e0cf] bg-white p-8 text-center">
                 <p className="text-3xl mb-2">🔍</p>
                 <p className="text-sm font-extrabold text-[#17302b]">
                   “{query}” కోసం పాఠాలు దొరకలేదు.
@@ -256,7 +270,7 @@ export const BooksShelfView: React.FC<BooksShelfViewProps> = ({
                   return (
                     <div
                       key={lesson.id}
-                      className="flex flex-col gap-2.5 rounded-[22px] border-2 border-[#cbe4d4] bg-white p-3 shadow-[0_3px_10px_rgba(27,122,69,0.06)]"
+                      className="flex flex-col gap-3 rounded-[24px] border-2 border-[#cbe4d4] bg-white p-3.5 shadow-[0_4px_0_#d5e9dc]"
                     >
                       <button
                         type="button"
@@ -268,7 +282,7 @@ export const BooksShelfView: React.FC<BooksShelfViewProps> = ({
                           alt={lesson.title}
                           loading="lazy"
                           referrerPolicy="no-referrer"
-                          className="h-14 w-16 shrink-0 rounded-xl border border-[#d6e8dc] bg-white object-contain p-0.5"
+                          className="h-16 w-16 shrink-0 rounded-2xl border border-[#d6e8dc] bg-white object-contain p-0.5"
                         />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5 text-[10px] font-extrabold text-[#4f6a5c]">
@@ -295,21 +309,21 @@ export const BooksShelfView: React.FC<BooksShelfViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onOpenLesson(lesson, 'tb')}
-                            className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-[#2466a8] px-3 text-xs font-extrabold text-white shadow-[0_2px_0_#17487a] active:translate-y-0.5 cursor-pointer"
+                            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl bg-[#2466a8] px-3 text-xs font-extrabold text-white shadow-[0_3px_0_#164473] hover:bg-[#1e5a96] active:translate-y-0.5 active:shadow-none transition cursor-pointer"
                           >
-                            <BookOpen className="h-3.5 w-3.5" />
-                            <span>Text Book</span>
+                            <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                            <span>చదవండి</span>
                           </button>
                         )}
                         <button
                           type="button"
                           onClick={() => onOpenLesson(lesson, 'wb')}
-                          className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-[#1b7a45] px-3 text-xs font-extrabold text-white shadow-[0_2px_0_#11522e] active:translate-y-0.5 cursor-pointer ${
+                          className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl bg-[#1b7a45] px-3 text-xs font-extrabold text-white shadow-[0_3px_0_#11522e] hover:bg-[#156337] active:translate-y-0.5 active:shadow-none transition cursor-pointer ${
                             hasTb ? '' : 'col-span-2'
                           }`}
                         >
-                          <PencilLine className="h-3.5 w-3.5" />
-                          <span>Work Book</span>
+                          <PencilLine className="h-3.5 w-3.5 shrink-0" />
+                          <span>ఆడండి ⭐</span>
                         </button>
                       </div>
                     </div>
@@ -320,18 +334,85 @@ export const BooksShelfView: React.FC<BooksShelfViewProps> = ({
           </section>
         ) : (
           <>
-            {/* Intro strip */}
-            <div className="rounded-2xl border border-[#cce5d5] bg-gradient-to-r from-[#eef8f1] via-white to-[#fff9ea] px-4 py-3 text-center">
-              <p className="text-xs sm:text-sm font-extrabold text-[#1b7a45]">
-                1వ తరగతి · మీ పాఠ్యపుస్తకాన్ని ఎంచుకోండి
-              </p>
-              <p className="mt-0.5 text-[11px] font-semibold text-[#4a6658]">
-                తెలుగు · English · Maths Magic (తెలుగు & English)
-              </p>
-            </div>
+            {/* Joyful Suri & Subbu Greeting Hero */}
+            <section className="relative overflow-hidden rounded-[28px] border-2 border-[#f0cf7b] bg-gradient-to-r from-[#fff8e1] via-[#fffdf5] to-[#e9f8ee] p-4 sm:p-5 shadow-[0_5px_0_#ebd9a0,0_8px_20px_rgba(27,122,69,0.08)]">
+              <div className="flex items-center gap-3.5 sm:gap-5">
+                <div className="h-20 w-20 sm:h-24 sm:w-24 shrink-0 overflow-hidden rounded-full border-[3px] border-[#e2b441] bg-[#fff5d9] shadow-md">
+                  <img
+                    src={BRAND.suriSubbuImg}
+                    alt="సూరి & సుబ్బు"
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="text-xs sm:text-sm font-extrabold text-[#b46d00]">
+                    హలో పిల్లలూ! 👋
+                  </p>
+                  <h2 className="text-xl sm:text-2xl font-extrabold leading-tight text-[#17302b]">
+                    ఏ పుస్తకం చదువుదాం?
+                  </h2>
+                  <p className="text-xs font-bold text-[#456354]">
+                    1వ తరగతి · సెమిస్టర్ 2 · AP SCERT
+                  </p>
+                  {streakDays > 0 && (
+                    <span className="mt-1 inline-flex items-center gap-1 rounded-full border border-[#f2c179] bg-[#fff1d6] px-2.5 py-0.5 text-[11px] font-extrabold text-[#9c4c00]">
+                      <Flame className="h-3.5 w-3.5 fill-[#f59e0b] text-[#d97706]" />
+                      <span>{streakDays} రోజుల స్ట్రీక్!</span>
+                    </span>
+                  )}
+                </div>
+              </div>
+            </section>
 
-            {/* 3 Storybook Subject Cards */}
-            <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {/* Optional 1-Tap Continue Learning Card */}
+            {lastLesson && (
+              <section className="rounded-[24px] border-2 border-[#a7d6b8] bg-gradient-to-r from-[#eefaf2] to-white p-3.5 shadow-[0_4px_0_#cce6d6]">
+                <div className="flex items-center gap-3">
+                  <img
+                    src={getLessonCoverUrl(lastLesson.lesson.id, lastLesson.lesson.subject)}
+                    alt={lastLesson.lesson.title}
+                    referrerPolicy="no-referrer"
+                    className="h-14 w-16 shrink-0 rounded-2xl border border-[#cce5d5] bg-white object-contain p-0.5"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11px] font-extrabold text-[#1b7a45]">
+                      మళ్ళీ చదువుదాం
+                    </p>
+                    <h3 className="truncate text-sm sm:text-base font-extrabold text-[#17302b]">
+                      {lastLesson.lesson.title}
+                    </h3>
+                    <p className="truncate text-[11px] font-semibold text-[#526c5f]">
+                      {lastLesson.lesson.number} ·{' '}
+                      {lastLesson.mode === 'tb' ? 'Text Book' : 'Work Book'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onOpenLesson(lastLesson.lesson, lastLesson.mode)}
+                    className={`inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-2xl px-4 text-xs sm:text-sm font-extrabold text-white active:translate-y-0.5 active:shadow-none transition cursor-pointer whitespace-nowrap ${
+                      lastLesson.mode === 'tb'
+                        ? 'bg-[#2466a8] shadow-[0_3px_0_#164473] hover:bg-[#1e5a96]'
+                        : 'bg-[#1b7a45] shadow-[0_3px_0_#11522e] hover:bg-[#156337]'
+                    }`}
+                  >
+                    {lastLesson.mode === 'tb' ? (
+                      <>
+                        <BookOpen className="h-4 w-4 shrink-0" />
+                        <span>చదవండి</span>
+                      </>
+                    ) : (
+                      <>
+                        <PencilLine className="h-4 w-4 shrink-0" />
+                        <span>ఆడండి ⭐</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </section>
+            )}
+
+            {/* 3 Vibrant 3D Storybook Subject Cards */}
+            <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
               {SUBJECTS.map((sub, idx) => {
                 const {tbDone, tbTotal, wbDone, wbTotal} = getSubjectProgress(
                   sub.lessons,
@@ -346,28 +427,30 @@ export const BooksShelfView: React.FC<BooksShelfViewProps> = ({
                     key={sub.id}
                     type="button"
                     onClick={() => onOpenSubject(sub.id)}
-                    className={`group overflow-hidden rounded-[26px] border-2 bg-white text-left shadow-[0_5px_18px_rgba(27,122,69,0.09)] hover:-translate-y-0.5 transition flex flex-col cursor-pointer ${
-                      sub.borderClass
-                    } ${isThird ? 'sm:col-span-2 sm:mx-auto sm:w-full sm:max-w-[380px] lg:col-span-1 lg:max-w-none' : ''}`}
+                    className={`group overflow-hidden rounded-[28px] border-2 bg-white text-left hover:-translate-y-1 active:translate-y-0.5 transition flex flex-col cursor-pointer ${sub.borderClass} ${sub.shadowClass} ${
+                      isThird
+                        ? 'sm:col-span-2 sm:mx-auto sm:w-full sm:max-w-[380px] lg:col-span-1 lg:max-w-none'
+                        : ''
+                    }`}
                   >
-                    {/* Storybook Cover Illustration */}
+                    {/* Tall Storybook Cover Illustration */}
                     <div
-                      className={`relative h-48 w-full bg-gradient-to-b ${sub.stripClass} p-2 flex items-center justify-center border-b border-[#edf3ef]`}
+                      className={`relative h-52 w-full bg-gradient-to-b ${sub.stripClass} p-2.5 flex items-center justify-center border-b-2 border-[#eef4f0]`}
                     >
                       <img
                         src={SUBJECT_COVERS[sub.id]}
                         alt={sub.title}
                         referrerPolicy="no-referrer"
-                        className="h-full w-full rounded-2xl object-cover shadow-xs transition duration-300 group-hover:scale-[1.02]"
+                        className="h-full w-full rounded-2xl object-cover shadow-sm transition duration-300 group-hover:scale-[1.03]"
                       />
-                      <span className="absolute left-3.5 top-3.5 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-xs font-extrabold text-[#17302b] shadow-sm">
+                      <span className="absolute left-4 top-4 inline-flex items-center gap-1 rounded-full border border-white bg-white/95 px-3 py-1 text-xs font-extrabold text-[#17302b] shadow-sm">
                         <span>{sub.emoji}</span>
                         <span>{sub.lessons.length} పాఠాలు</span>
                       </span>
                     </div>
 
                     {/* Title & Separate TB/WB Progress Bars */}
-                    <div className="flex flex-1 flex-col justify-between p-4 space-y-3">
+                    <div className="flex flex-1 flex-col justify-between p-4 space-y-3.5">
                       <div>
                         <h2 className="text-lg font-extrabold leading-snug text-[#17302b]">
                           {sub.title}
@@ -418,7 +501,7 @@ export const BooksShelfView: React.FC<BooksShelfViewProps> = ({
                       </div>
 
                       <div
-                        className={`mt-1 inline-flex min-h-[44px] w-full items-center justify-center rounded-2xl px-4 text-sm font-extrabold transition group-hover:brightness-105 ${sub.buttonClass}`}
+                        className={`mt-1 inline-flex min-h-[48px] w-full items-center justify-center rounded-2xl px-4 text-sm font-extrabold transition group-hover:brightness-105 ${sub.buttonClass}`}
                       >
                         పుస్తకం తెరవండి →
                       </div>

@@ -1,9 +1,23 @@
 import {ArrowRight, PencilLine} from 'lucide-react';
-import React, {useState} from 'react';
+import React, {useEffect, useId, useRef, useState} from 'react';
+import {useSpeechState} from '../../hooks/useSpeechState';
 import {assetUrl} from '../../lib/assetUrl';
-import {playChime, speakText} from '../../lib/audio';
+import {isAppMuted, playChime, speakText} from '../../lib/audio';
+import {
+  isBilingualText,
+  splitBilingualForSpeech,
+} from '../../lib/bilingualText';
+import {
+  dispatchAppToast,
+  hasTeluguScript,
+  splitBilingualParen,
+  stripPageRefs,
+} from '../../lib/displayText';
 import type {AppLang} from '../../types/curriculum';
 import type {TextbookCard} from '../../types/textbook';
+import {KidVoiceBar} from '../KidVoiceBar';
+import {SpeakButton} from '../SpeakButton';
+import {SuriCheerSticker} from '../SuriCheerSticker';
 
 type CheckProps = {
   card: Extract<TextbookCard, {type: 'tb-check'}>;
@@ -33,10 +47,13 @@ export const TbCheckCard: React.FC<CheckProps> = ({card, lang, onComplete, isDon
                 key={item.id}
                 className="rounded-2xl border border-[#d6e8dc] bg-[#fffdf7] p-3.5 space-y-2.5"
               >
-                <p className="text-sm font-extrabold text-[#17302b]">
-                  <span className="text-[#1b7a45] tabular-nums mr-1.5">{item.number})</span>
-                  {item.prompt}
-                </p>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <p className="min-w-[180px] flex-1 text-sm font-extrabold text-[#17302b]">
+                    <span className="text-[#1b7a45] tabular-nums mr-1.5">{item.number})</span>
+                    {item.prompt}
+                  </p>
+                  <SpeakButton text={item.prompt} lang={lang} onToast={onToast} size="sm" showSpeed={false} />
+                </div>
                 {item.image && (
                   <img
                     src={assetUrl(item.image)}
@@ -174,10 +191,13 @@ export const TbCheckCard: React.FC<CheckProps> = ({card, lang, onComplete, isDon
               key={item.id}
               className="rounded-2xl border border-[#d6e8dc] bg-[#fffdf7] p-3.5 space-y-2"
             >
-              <p className="text-sm font-extrabold text-[#17302b]">
-                <span className="text-[#1b7a45] tabular-nums mr-1.5">{item.number})</span>
-                {item.prompt}
-              </p>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <p className="min-w-[180px] flex-1 text-sm font-extrabold text-[#17302b]">
+                  <span className="text-[#1b7a45] tabular-nums mr-1.5">{item.number})</span>
+                  {item.prompt}
+                </p>
+                <SpeakButton text={item.prompt} lang={lang} onToast={onToast} size="sm" showSpeed={false} />
+              </div>
               <button
                 type="button"
                 onClick={() => {
@@ -209,38 +229,206 @@ type DomainProps = {
   card: Extract<TextbookCard, {type: 'domain-map'}>;
   onComplete: () => void;
   isDone: boolean;
+  onToast?: (msg: string) => void;
 };
 
-export const DomainMapCard: React.FC<DomainProps> = ({card, onComplete, isDone}) => (
-  <div className="space-y-4">
-    <h3 className="text-lg font-extrabold text-[#17302b]">{card.title}</h3>
-    <div className="overflow-x-auto rounded-2xl border border-[#cfe5d7]">
-      <table className="w-full text-left text-xs sm:text-sm">
-        <thead className="bg-[#e6f4ea] text-[#17302b]">
-          <tr>
-            <th className="px-3 py-2.5 font-extrabold w-2/5">రంగాలు (డొమైన్స్)</th>
-            <th className="px-3 py-2.5 font-extrabold">అంశాలు / భావనలు / కృత్యాలు</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-[#e6f0ea] bg-white">
-          {card.rows.map((r, i) => (
-            <tr key={i}>
-              <td className="px-3 py-2.5 font-extrabold text-[#1b7a45] align-top">{r.domain}</td>
-              <td className="px-3 py-2.5 text-[#253f35] leading-relaxed">{r.activity}</td>
+export const DomainMapCard: React.FC<DomainProps> = ({card, onComplete, isDone, onToast}) => {
+  const tableId = useId();
+  const tableEnId = `${tableId}-en`;
+  const speech = useSpeechState();
+  const rowRefs = useRef<(HTMLTableRowElement | null)[]>([]);
+  const notify = onToast ?? dispatchAppToast;
+
+  const isBiCard = card.rows.some(
+    (r) =>
+      !!splitBilingualParen(r.domain) ||
+      !!splitBilingualParen(r.activity) ||
+      isBilingualText(r.domain) ||
+      isBilingualText(r.activity),
+  );
+  const allText = card.rows.map((r) => `${r.domain} ${r.activity}`).join(' ');
+  const isTeluguOnly = !isBiCard && hasTeluguScript(allText);
+  const resolvedLang: AppLang = isTeluguOnly || isBiCard ? 'te-IN' : 'en-IN';
+
+  const rowPlainItems = card.rows.map((r) => `${r.domain}. ${r.activity}`);
+  const extractPart = (text: string, target: 'te' | 'en') => {
+    const dp = splitBilingualParen(text);
+    if (dp) return target === 'te' ? dp.te : dp.en;
+    if (isBilingualText(text)) {
+      const sp = splitBilingualForSpeech(text);
+      return target === 'te' ? sp.te : sp.en;
+    }
+    if (target === 'te') return hasTeluguScript(text) ? text : '';
+    return hasTeluguScript(text) ? '' : text;
+  };
+  const teItems = isBiCard
+    ? card.rows.map((r) =>
+        [extractPart(r.domain, 'te'), extractPart(r.activity, 'te')].filter(Boolean).join('. '),
+      )
+    : undefined;
+  const enItems = isBiCard
+    ? card.rows.map((r) =>
+        [extractPart(r.domain, 'en'), extractPart(r.activity, 'en')].filter(Boolean).join('. '),
+      )
+    : undefined;
+
+  const isTableReading =
+    (speech.sourceId === tableId || speech.sourceId === tableEnId) && speech.status !== 'idle';
+
+  const activeRowIdx = (() => {
+    if (isTableReading && speech.itemIndex >= 0 && speech.itemIndex < card.rows.length) {
+      return speech.itemIndex;
+    }
+    if (speech.status !== 'idle' && speech.sourceId?.startsWith(`${tableId}-row-`)) {
+      const parsed = Number(speech.sourceId.slice(`${tableId}-row-`.length));
+      if (Number.isInteger(parsed) && parsed >= 0 && parsed < card.rows.length) return parsed;
+    }
+    return -1;
+  })();
+
+  useEffect(() => {
+    if (activeRowIdx >= 0) {
+      rowRefs.current[activeRowIdx]?.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+    }
+  }, [activeRowIdx]);
+
+  const handleRowTap = (rowIdx: number) => {
+    const row = card.rows[rowIdx];
+    const rowSourceId = `${tableId}-row-${rowIdx}`;
+    const dp = splitBilingualParen(row.domain);
+    const speakLang: AppLang = isTeluguOnly
+      ? 'te-IN'
+      : isBiCard
+        ? 'te-IN'
+        : dp
+          ? 'en-IN'
+          : hasTeluguScript(`${row.domain} ${row.activity}`)
+            ? 'te-IN'
+            : 'en-IN';
+    const speakPayload = isTeluguOnly
+      ? `${row.domain}. ${row.activity}`
+      : isBiCard
+        ? teItems?.[rowIdx] || `${row.domain}. ${row.activity}`
+        : dp
+          ? `${dp.en}. ${row.activity}`
+          : `${row.domain}. ${row.activity}`;
+
+    if (isAppMuted()) {
+      notify(
+        speakLang === 'te-IN'
+          ? '🔇 పైనున్న స్పీకర్ బటన్ ఆన్ చేయండి!'
+          : '🔇 Turn on the speaker button at the top!',
+      );
+      window.dispatchEvent(new Event('dmb-sound-muted'));
+      return;
+    }
+    playChime('tap');
+    speakText(speakPayload, speakLang, notify, {
+      sourceId: rowSourceId,
+      toggle: true,
+      strictLang: isBiCard,
+    });
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="min-w-0 flex-1 text-lg font-extrabold text-[#17302b]">
+            {stripPageRefs(card.title)}
+          </h3>
+          <KidVoiceBar
+            items={isBiCard ? undefined : rowPlainItems}
+            enItems={enItems}
+            teItems={teItems}
+            lang={resolvedLang}
+            sourceId={tableId}
+            secondarySourceId={tableEnId}
+            labelTe="వినండి"
+            labelEn="Listen"
+            onToast={notify}
+          />
+        </div>
+        <SuriCheerSticker
+          compact
+          tone="hint"
+          message={
+            isBiCard
+              ? 'స్పీకర్ నొక్కి మెరుస్తున్న వరుసను వినండి! / Tap a speaker to follow each glowing row!'
+              : isTeluguOnly
+                ? 'స్పీకర్ నొక్కి మెరుస్తున్న వరుసను చూస్తూ వినండి! ఏ వరుసనైనా నొక్కి వినవచ్చు.'
+                : 'Tap the speaker to follow the glowing row, or tap any row to listen!'
+          }
+        />
+      </div>
+
+      <div className="overflow-x-auto rounded-2xl border border-[#cfe5d7]">
+        <table className="w-full text-left text-xs sm:text-sm">
+          <thead className="bg-[#e6f4ea] text-[#17302b]">
+            <tr>
+              <th className="px-3 py-2.5 font-extrabold w-2/5">
+                {isBiCard
+                  ? 'రంగాలు / Domains'
+                  : isTeluguOnly
+                    ? 'రంగాలు (డొమైన్స్)'
+                    : 'Domains'}
+              </th>
+              <th className="px-3 py-2.5 font-extrabold">
+                {isBiCard
+                  ? 'అంశాలు / కృత్యాలు / Concepts & Activities'
+                  : isTeluguOnly
+                    ? 'అంశాలు / భావనలు / కృత్యాలు'
+                    : 'Concepts / Activities'}
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className="divide-y divide-[#e6f0ea] bg-white">
+            {card.rows.map((r, i) => {
+              const isRowActive = i === activeRowIdx;
+              return (
+                <tr
+                  key={i}
+                  ref={(el) => {
+                    rowRefs.current[i] = el;
+                  }}
+                  onClick={() => handleRowTap(i)}
+                  className={`cursor-pointer transition ${
+                    isRowActive
+                      ? 'bg-[#ffefb3] text-[#4f3300] ring-1 ring-inset ring-[#e6b422]'
+                      : 'hover:bg-[#f4fbf6]'
+                  }`}
+                >
+                  <td
+                    className={`px-3 py-2.5 font-extrabold align-top ${
+                      isRowActive ? 'text-[#4f3300]' : 'text-[#1b7a45]'
+                    }`}
+                  >
+                    {isRowActive ? '🔊 ' : ''}
+                    {r.domain}
+                  </td>
+                  <td
+                    className={`px-3 py-2.5 leading-relaxed ${
+                      isRowActive ? 'font-bold text-[#4f3300]' : 'text-[#253f35]'
+                    }`}
+                  >
+                    {r.activity}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <button
+        type="button"
+        onClick={onComplete}
+        className="w-full rounded-2xl bg-[#1b7a45] py-3 text-sm font-extrabold text-white shadow-[0_4px_0_#11522e] active:translate-y-0.5 cursor-pointer"
+      >
+        {isDone ? '✅ పాఠ్యపుస్తకం పూర్తయింది' : 'పాఠం పూర్తి చేసాను ⭐'}
+      </button>
     </div>
-    <button
-      type="button"
-      onClick={onComplete}
-      className="w-full rounded-2xl bg-[#1b7a45] py-3 text-sm font-extrabold text-white shadow-[0_4px_0_#11522e] active:translate-y-0.5 cursor-pointer"
-    >
-      {isDone ? '✅ పాఠ్యపుస్తకం పూర్తయింది' : 'పాఠం పూర్తి చేసాను ⭐'}
-    </button>
-  </div>
-);
+  );
+};
 
 type ContinuedProps = {
   card: Extract<TextbookCard, {type: 'continued'}>;
