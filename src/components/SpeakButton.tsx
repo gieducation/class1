@@ -1,7 +1,7 @@
 import {Pause, Play, Volume2} from 'lucide-react';
 import React, {useId} from 'react';
 import {useSpeechState} from '../hooks/useSpeechState';
-import {cycleSpeechRate, isSpeechActiveFor, speakText, type SpeechRate} from '../lib/audio';
+import {isSpeechActiveFor, speakText} from '../lib/audio';
 import {extractSpeechText, isBilingualText} from '../lib/bilingualText';
 import {dispatchAppToast} from '../lib/displayText';
 
@@ -17,58 +17,18 @@ interface SpeakButtonProps {
   audioSrc?: string;
 }
 
-const SPEED_META: Record<SpeechRate, {label: string; title: string; className: string}> = {
-  0.5: {
-    label: '🐢 నెమ్మది',
-    title: 'వేగం: నెమ్మది — మార్చడానికి నొక్కండి',
-    className: 'border-[#9ec8eb] bg-[#edf6ff] text-[#184f80] hover:bg-[#dceeff]',
-  },
-  1: {
-    label: '▶ సాధారణం',
-    title: 'వేగం: సాధారణం — మార్చడానికి నొక్కండి',
-    className: 'border-[#f0c64d] bg-[#fff9e6] text-[#5c3e00] hover:bg-[#ffefc2]',
-  },
-  1.5: {
-    label: '🐇 వేగం',
-    title: 'వేగం: వేగం — మార్చడానికి నొక్కండి',
-    className: 'border-[#b9dfc6] bg-[#eefaf2] text-[#145a32] hover:bg-[#dff4e6]',
-  },
-};
-
 export const SpeakButton: React.FC<SpeakButtonProps> = ({
   text,
   lang = 'te-IN',
   onToast,
   label,
   size = 'md',
-  showSpeed = false,
   audioSrc,
 }) => {
   const sourceId = useId();
   const speech = useSpeechState();
   const cleanText = text.trim();
   const notify = onToast ?? dispatchAppToast;
-  const speedMeta = SPEED_META[speech.rate] ?? SPEED_META[1];
-
-  const handleSpeedCycle = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    cycleSpeechRate();
-  };
-
-  const speedButton = showSpeed ? (
-    <button
-      type="button"
-      onClick={handleSpeedCycle}
-      aria-label={`స్పీడ్ ${speedMeta.label} — మార్చడానికి నొక్కండి`}
-      title={speedMeta.title}
-      className={`inline-flex items-center justify-center rounded-full border-2 font-extrabold active:scale-95 transition whitespace-nowrap shrink-0 cursor-pointer ${
-        label || size === 'md' ? 'min-h-[40px] px-2.5 text-[11px]' : 'min-h-[36px] px-2 text-[11px]'
-      } ${speedMeta.className}`}
-    >
-      {speedMeta.label}
-    </button>
-  ) : null;
-
   // Automatically show dual తెలుగు / EN buttons for bilingual text when no single MP3 audioSrc is set.
   if (!audioSrc && isBilingualText(cleanText)) {
     const teText = extractSpeechText(cleanText, 'te-IN');
@@ -88,7 +48,6 @@ export const SpeakButton: React.FC<SpeakButtonProps> = ({
 
     return (
       <div className="inline-flex flex-wrap items-center gap-1.5 shrink-0">
-        {speedButton}
         <button
           type="button"
           onClick={(e) => {
@@ -180,13 +139,7 @@ export const SpeakButton: React.FC<SpeakButtonProps> = ({
       </button>
     );
 
-    if (!speedButton) return button;
-    return (
-      <div className="inline-flex items-center gap-1.5 shrink-0">
-        {speedButton}
-        {button}
-      </div>
-    );
+    return button;
   }
 
   const iconButton = (
@@ -214,11 +167,5 @@ export const SpeakButton: React.FC<SpeakButtonProps> = ({
     </button>
   );
 
-  if (!speedButton) return iconButton;
-  return (
-    <div className="inline-flex items-center gap-1.5 shrink-0">
-      {speedButton}
-      {iconButton}
-    </div>
-  );
+  return iconButton;
 };
