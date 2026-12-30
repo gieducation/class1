@@ -4,7 +4,6 @@ import {useSpeechState} from '../../hooks/useSpeechState';
 import {
   getSpeechSnapshot,
   isAppMuted,
-  playChime,
   speakText,
   stopSpeech,
 } from '../../lib/audio';
