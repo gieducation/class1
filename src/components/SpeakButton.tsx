@@ -2,7 +2,7 @@ import {Pause, Play, Volume2} from 'lucide-react';
 import React, {useId} from 'react';
 import {useSpeechState} from '../hooks/useSpeechState';
 import {isSpeechActiveFor, speakText} from '../lib/audio';
-import {extractSpeechText, isBilingualText} from '../lib/bilingualText';
+import {extractSpeechText} from '../lib/bilingualText';
 import {dispatchAppToast} from '../lib/displayText';
 
 interface SpeakButtonProps {
@@ -29,88 +29,17 @@ export const SpeakButton: React.FC<SpeakButtonProps> = ({
   const speech = useSpeechState();
   const cleanText = text.trim();
   const notify = onToast ?? dispatchAppToast;
-  // Automatically show dual తెలుగు / EN buttons for bilingual text when no single MP3 audioSrc is set.
-  if (!audioSrc && isBilingualText(cleanText)) {
-    const teText = extractSpeechText(cleanText, 'te-IN');
-    const enText = extractSpeechText(cleanText, 'en-IN');
-    const teId = `${sourceId}-te`;
-    const enId = `${sourceId}-en`;
+  // Use one speaker button and speak only the selected language.
+  const speechText = extractSpeechText(cleanText, lang);
 
-    const teActive = isSpeechActiveFor(speech, teId, teText, 'te-IN');
-    const tePlaying = teActive && speech.status === 'playing';
-    const tePaused = teActive && speech.status === 'paused';
-
-    const enActive = isSpeechActiveFor(speech, enId, enText, 'en-IN');
-    const enPlaying = enActive && speech.status === 'playing';
-    const enPaused = enActive && speech.status === 'paused';
-
-    const pillH = size === 'sm' ? 'h-9 px-2.5 text-[11px]' : 'h-10 px-3 text-xs';
-
-    return (
-      <div className="inline-flex flex-wrap items-center gap-1.5 shrink-0">
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            speakText(teText, 'te-IN', notify, {sourceId: teId, toggle: true, strictLang: true});
-          }}
-          aria-label={tePlaying ? 'తెలుగు పాజ్' : tePaused ? 'తెలుగు కొనసాగించు' : 'తెలుగులో వినండి'}
-          aria-pressed={teActive}
-          className={`inline-flex items-center justify-center gap-1 rounded-full font-extrabold text-white shadow-[0_2px_0_rgba(0,0,0,0.18)] active:scale-95 transition whitespace-nowrap cursor-pointer ${pillH} ${
-            tePlaying
-              ? 'bg-[#c97a16] ring-2 ring-[#f0c64d]'
-              : tePaused
-                ? 'bg-[#145a32] ring-2 ring-[#8fd4a8]'
-                : 'bg-[#1b7a45] hover:bg-[#156337]'
-          }`}
-        >
-          {tePlaying ? (
-            <Pause className="h-3.5 w-3.5 shrink-0 fill-current" />
-          ) : tePaused ? (
-            <Play className="h-3.5 w-3.5 shrink-0 fill-current ml-0.5" />
-          ) : (
-            <Volume2 className="h-3.5 w-3.5 shrink-0" />
-          )}
-          <span>తెలుగు</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            speakText(enText, 'en-IN', notify, {sourceId: enId, toggle: true, strictLang: true});
-          }}
-          aria-label={enPlaying ? 'Pause English' : enPaused ? 'Resume English' : 'Listen in English'}
-          aria-pressed={enActive}
-          className={`inline-flex items-center justify-center gap-1 rounded-full font-extrabold text-white shadow-[0_2px_0_rgba(0,0,0,0.18)] active:scale-95 transition whitespace-nowrap cursor-pointer ${pillH} ${
-            enPlaying
-              ? 'bg-[#c97a16] ring-2 ring-[#f0c64d]'
-              : enPaused
-                ? 'bg-[#1a528a] ring-2 ring-[#9ec8eb]'
-                : 'bg-[#2466a8] hover:bg-[#1e5a96]'
-          }`}
-        >
-          {enPlaying ? (
-            <Pause className="h-3.5 w-3.5 shrink-0 fill-current" />
-          ) : enPaused ? (
-            <Play className="h-3.5 w-3.5 shrink-0 fill-current ml-0.5" />
-          ) : (
-            <Volume2 className="h-3.5 w-3.5 shrink-0" />
-          )}
-          <span>EN</span>
-        </button>
-      </div>
-    );
-  }
-
-  const isActive = isSpeechActiveFor(speech, sourceId, cleanText, lang);
+  const isActive = isSpeechActiveFor(speech, sourceId, speechText, lang);
   const isPlaying = isActive && speech.status === 'playing';
   const isPaused = isActive && speech.status === 'paused';
 
   const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     // 1st tap: Play | 2nd tap: Pause | 3rd tap: Resume / Repeat
-    speakText(text, lang, notify, {sourceId, toggle: true, audioSrc});
+    speakText(speechText, lang, notify, {sourceId, toggle: true, audioSrc});
   };
 
   if (label) {
