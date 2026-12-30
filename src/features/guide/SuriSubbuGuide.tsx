@@ -2,13 +2,11 @@ import {Square, Volume2, X} from 'lucide-react';
 import React, {useEffect, useRef, useState} from 'react';
 import {useSpeechState} from '../../hooks/useSpeechState';
 import {
-  cycleSpeechRate,
   getSpeechSnapshot,
   isAppMuted,
   playChime,
   speakText,
   stopSpeech,
-  type SpeechRate,
 } from '../../lib/audio';
 import {BRAND} from '../../lib/brand';
 import {dispatchAppToast} from '../../lib/displayText';
@@ -27,21 +25,6 @@ type GuidePage =
 type Lines = [string, string];
 
 const GUIDE_SOURCE_ID = 'suri-subbu-guide';
-
-const SPEED_META: Record<SpeechRate, {label: string; className: string}> = {
-  0.5: {
-    label: '🐢 నెమ్మది',
-    className: 'border-[#9ec8eb] bg-[#edf6ff] text-[#184f80]',
-  },
-  1: {
-    label: '▶ సాధారణం',
-    className: 'border-[#f0c64d] bg-[#fff9e6] text-[#5c3e00]',
-  },
-  1.5: {
-    label: '🐇 వేగం',
-    className: 'border-[#b9dfc6] bg-[#eefaf2] text-[#145a32]',
-  },
-};
 
 const guidance: Record<GuidePage, Lines> = {
   home: [
@@ -66,7 +49,7 @@ const guidance: Record<GuidePage, Lines> = {
   ],
   lesson: [
     'చిన్న స్పీకర్ బటన్ నొక్కి మెరుస్తున్న పంక్తిని లేదా వరుసను చూస్తూ విను!',
-    '🐢 నెమ్మది / ▶ సాధారణం / 🐇 వేగం బటన్‌తో మీకు నచ్చిన వేగంలో చదువుకో!',
+    'స్పీకర్ బటన్ నొక్కి విని, మెరుస్తున్న పంక్తులను చూస్తూ చదువుకో!',
   ],
   'front-matter': [
     'ఇక్కడ పుస్తకంలోని ప్రత్యేక విభాగాలు ఉన్నాయి.',
@@ -78,7 +61,7 @@ const guidance: Record<GuidePage, Lines> = {
   ],
   desageethalu: [
     'మన దేశ భక్తి గీతాల ప్రపంచానికి స్వాగతం! గీతాల ద్వారా మన దేశ గొప్పతనాన్ని తెలుసుకుందాం.',
-    'నీకు నచ్చిన గీతాన్ని ఎంచుకొని, స్పీకర్ బటన్‌తో 🐢 నెమ్మది / ▶ సాధారణం / 🐇 వేగం లో విను!',
+    'నీకు నచ్చిన గీతాన్ని ఎంచుకొని, స్పీకర్ బటన్‌తో విను!',
   ],
   profile: [
     'ఇది నీ గురించి విభాగం! ముందుగా నీ ఐడీని సృష్టించుకుని, నీ ఫొటోను జోడించు.',
@@ -89,11 +72,9 @@ const guidance: Record<GuidePage, Lines> = {
 type Point = {x: number; y: number};
 const SIZE = 52;
 const TOP_MARGIN = 60;
-const BOTTOM_MARGIN = 48;
-
 const clamp = (p: Point): Point => ({
   x: Math.max(6, Math.min(window.innerWidth - SIZE - 6, p.x)),
-  y: Math.max(TOP_MARGIN, Math.min(window.innerHeight - SIZE - BOTTOM_MARGIN, p.y)),
+  y: Math.max(TOP_MARGIN, Math.min(window.innerHeight - SIZE - 8, p.y)),
 });
 
 const initial = (): Point => {
@@ -101,8 +82,8 @@ const initial = (): Point => {
   return clamp({
     x: window.innerWidth - SIZE - 8,
     y: rect
-      ? rect.top + (rect.height - SIZE) / 2
-      : window.innerHeight - SIZE - BOTTOM_MARGIN - 8,
+      ? rect.top + Math.max(0, (rect.height - SIZE) / 2)
+      : window.innerHeight - SIZE - 8,
   });
 };
 
@@ -116,7 +97,6 @@ export function SuriSubbuGuide({page, onHide}: {page: GuidePage; onHide: () => v
   const active = speech.sourceId === GUIDE_SOURCE_ID && speech.status !== 'idle';
   const lines = guidance[page];
   const lang = page === 'english' ? 'en-IN' : 'te-IN';
-  const speedMeta = SPEED_META[speech.rate] ?? SPEED_META[1];
 
   useEffect(() => {
     setOpen(false);
@@ -167,12 +147,7 @@ export function SuriSubbuGuide({page, onHide}: {page: GuidePage; onHide: () => v
     });
   };
 
-  const handleSpeedCycle = () => {
-    const next = cycleSpeechRate();
-    const nextMeta = SPEED_META[next] ?? SPEED_META[1];
-    playChime('tap');
-    dispatchAppToast(`వేగం: ${nextMeta.label}`);
-  };
+
 
   return (
     <>
@@ -284,15 +259,7 @@ export function SuriSubbuGuide({page, onHide}: {page: GuidePage; onHide: () => v
             >
               సహాయ చిహ్నాన్ని దాచు
             </button>
-            <div className="mt-3 flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handleSpeedCycle}
-                aria-label={`వేగం ${speedMeta.label} — మార్చడానికి నొక్కండి`}
-                className={`inline-flex shrink-0 items-center justify-center rounded-2xl border-2 px-3 py-3 text-xs font-extrabold whitespace-nowrap active:scale-95 transition cursor-pointer ${speedMeta.className}`}
-              >
-                {speedMeta.label}
-              </button>
+            <div className="mt-3 flex items-center">
               <button
                 type="button"
                 onClick={handleListen}
